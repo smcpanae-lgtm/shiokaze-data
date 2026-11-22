@@ -54,10 +54,13 @@ async function fetchBatch(baseUrl, points) {
       isConnectError = Boolean(err.cause?.code);
     }
     const retries = isConnectError ? connectRetries++ : slowRetries++;
-    if (retries >= (isConnectError ? 6 : 3)) throw new Error(`データ提供元に接続できません（${problem}）`);
-    console.log(`再試行します（${problem}）`);
-    // 接続エラーは10秒あけて再試行（最大6回）。回数制限やサーバーエラーなどは1分あけて再試行（最大3回）
-    await sleep(isConnectError ? 10000 : 65000);
+    const maxRetries = isConnectError ? 10 : 3;
+    if (retries >= maxRetries) throw new Error(`データ提供元に接続できません（${problem}）`);
+    // 接続エラーは 10秒→20秒→40秒→80秒→以降120秒 と間を延ばして再試行（最大10回）。
+    // 回数制限やサーバーエラーなどは65秒あけて再試行（最大3回）
+    const waitMs = isConnectError ? Math.min(10000 * 2 ** retries, 120000) : 65000;
+    console.log(`再試行します（${problem}、${retries + 1}/${maxRetries}回目、${waitMs / 1000}秒後）`);
+    await sleep(waitMs);
   }
 }
 

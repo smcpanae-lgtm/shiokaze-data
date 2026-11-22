@@ -17,18 +17,19 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 45 # 接続エラーの再試行が続くと15分以上かかることがある
+    timeout-minutes: 60 # 接続エラーの再試行や全体のやり直しが続くと30分以上かかることがある
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       # 取得に失敗すると以降は実行されず、前回のデータがそのまま配信され続ける
       - name: データを取得
-        run: node fetch-data.mjs
+        # 失敗したら5分待って、もう1回だけ全体をやり直す
+        run: node fetch-data.mjs || (echo "5分後にもう一度試します" && sleep 300 && node fetch-data.mjs)
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
